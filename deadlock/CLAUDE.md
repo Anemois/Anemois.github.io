@@ -5,9 +5,7 @@ is in `next/`: the board on the wall is the menu, what you read is real HTML, an
 Godot room (`godot/`) moves the camera to an object. Read `lessons.md` in this folder before
 changing anything here, and the section "Look" of `.claude-auto/PLAN.md` before any drawing.
 
-Two older versions are kept, linked from nowhere, until the owner says to delete them (the list is in PLAN.md
-under goal 25): **`office.html`**, the three.js office, and **`old.html`**, the flat site.
-Leave both as they are. To put the three.js office back, add the line named at the top of `index.html`.
+The flat stats site before it still opens at **`old.html`**, linked from nowhere; it goes next.
 
 ## Where things are
 
@@ -17,14 +15,13 @@ Leave both as they are. To put the three.js office back, add the line named at t
 | `next/plain.js` | Every address without the room: which paper or object shows it, Back and Escape. All of it works before the room is there, or without it (`?nogl`, no WebGL, Save-Data). |
 | `next/address.js` | Addresses (`#/hero/lash?rank=high`): the place, the file and the search they name, and where one step up leads. |
 | `next/kinds.js`, `next/parts.js` | The four kinds of file (player, hero, match, item), each a script that comes when it is needed. |
-| `pack/` | What the two pages really load: `next/` in a few files each, made by `dev/deadlock/pack.mjs`. |
+| `pack/` | What the page really loads: `next/` in a few files each, made by `dev/deadlock/pack.mjs`. |
 | `next/first.js`, `next/casefile.js` | The numbers, for every room: `first.js` asks for the address's files before the other scripts are in, `casefile.js` gives each screen a view of its own files and holds the API client. |
-| `office.html`, `next/inroom.js`, `next/flat.js`, `next/office/`, `next/*room.js`, `drawer.js`, `heroline.js`, `linehands.js`, `maptable.js`, `matchtable.js`, `matchtyped.js` | The three.js office: its page, its room and one file per object. Nothing of it is in what a visitor loads. |
 | `next/data/cases.js` | The files a visitor opened lately, under the board (`dl-recent-cases` in localStorage, the flat site's own list). |
 | `next/cabinet.js`, `next/desk.js`, `next/lay.js` | The Godot room's filing cabinet (the player search) and its desk (every open file), and how paper is laid on the room. |
 | `next/papers/case.js`, `next/css/case.css`, `next/css/casefiles.css` | An open file: what every file is written with, and its style. The four kinds: `next/papers/file/case.js` (player), `hero/case.js`, `match/case.js`, `itemcase.js`; `buildcase.js`: builds that win, for the hero's and the player's. |
 | `next/papers/sheets/`, `next/css/casesheets.css` | The player's six other sheets in the new look, a script of their own (`all.js`, "sheets" in `pack/`). |
-| `next/matchcase.js`, `next/matchdesk.js` | A match's file: `matchdesk.js` does what this page and `office.html` share, `matchcase.js` brings the paper. |
+| `next/matchcase.js`, `next/matchdesk.js` | A match's file: `matchcase.js` gives `matchdesk.js` its paper. |
 | `next/papers/match/sheets/`, `next/css/matchsheets.css` | A match's six other sheets in the new look: script ("matchsheets" in `pack/`) and style (`matchStyle`) of their own, brought once one is opened or the first sheet is whole. `next/papers/match/words.js`: what both looks say alike. |
 | `next/clues.js` | The leads on the Godot room's board: what is true this hour, and where the board is on a walk. |
 | `next/lineup.js` | The Godot room's line-up: who stands where, names, rates and pictures, what is pressed. |
@@ -85,7 +82,7 @@ opens the sources unpacked.
   prints (`MODULES=1` says what is in each file): one import can pull the
   match analysis into the start. That is why `data/matchaddress.js` stands
   apart from `matchfile.js`.
-- A new page part needs a line in `BOOKS` of `pack.mjs`. `index.html` and `office.html` are packed apart, so neither carries what only the other opens (`never`).
+- A new page part needs a line in `PARTS` of `pack.mjs`.
 - `index.html` holds its own style (`page-style`), without the rules that nothing on it uses (`dev/deadlock/unused.mjs` goes by the words in its scripts;
   `UNUSED=1` lists what went). It understands a class put together from its beginning (`tone-${x}`); put together any other way, its rules are lost.
 
@@ -146,7 +143,7 @@ opens the sources unpacked.
   (`lineup.gd` `lend`) or from under the arm, and put back (`shut`, then `picked` of `file`, or `line`). A later station that keeps files
   gives it a node to come from in the same way. `wait` in `go` holds the camera back until the station has shown what begins. A tab or filter replaces the address, so Back puts the file away.
 - **An open file in the new look** is wrapped in `.case`. `papers/case.js` has the pieces every kind uses (`head`, `tabs`, `filters`, `lead`, `scale`, `figures`, `bars`, `columns`); the first
-  part of `css/case.css` is theirs, the second gives the sheets shared with `office.html` (`papers/file/`) the same type without touching their HTML. The player's kind takes them when it is made with `art` (`plain.js`);
+  part of `css/case.css` is theirs, the second gives the older sheets that are left (`papers/file/`) the same type without touching their HTML. The player's kind takes them when it is made with `art` (`plain.js`);
   `filePaper` takes the parts it draws with as `look`; the hero's and the item's kind swap their whole paper (`paper` in `herodesk.js`, `itemdesk.js`), a match has a script for each look (`matchcase.js`, `matchtyped.js`), under the same names. Today's page has none of it. In here red is only the typical player and what is chosen; below typical or lost is the weaker ink.
   The first screen of a player is in the player's script; the other sheets come once it is whole, or at once where the address names a tab (`bring` in `playerdesk.js`). A match does the same (`bring` in `matchdesk.js`).
 - **The Builds sheet** needs nothing but the games: opened directly it has a question of its own beside the first ones (`bought`: the newest 50 games with their buys, 100 where the filters look further back, `readsAll`), and `buysToCome` (`playerfile.js`) says when it may show. Others'
@@ -156,7 +153,7 @@ opens the sources unpacked.
 - **Bars** (`scale` in `papers/case.js`): a score from 0 to 100 starts at the left; a win rate, or anything else around an even middle, grows from the red line (`even`, `evenly`, `onRates`), with the scale's ends named; an amount with nothing to hold it
   against has no line (`mark` empty). `more` folds a row's story under it, `cls: "long"`, `"broad"` or `"wide"` puts the bar under its words on a phone. The other pieces: `pairs` (wins beside losses), `columns` (time, places), `words` (an answer that is no number).
 - A class of a room's object (`css/cabinet.css`) must name its object: a bare `.up` there once put a magnifying glass on every good number.
-- **Items** are shown as the shop draws them, from `web/items/<slug>.webp` (`goods`, `shelf`; `inShop` for a sheet shared with `office.html`). After a patch with new items: `python3 dev/deadlock/boardart.py items`;
+- **Items** are shown as the shop draws them, from `web/items/<slug>.webp` (`goods`, `shelf`; `inShop` for an older sheet). After a patch with new items: `python3 dev/deadlock/boardart.py items`;
   until then a new one shows the game's small white mark.
 - A match's first screen says "then took" only of what fell after the fight it names (`turned` in `match/case.js`), and "Decided" only where the analysis is sure, else "Largest swing".
 - **The cover** is laid on the board as large as the board is by then (`_lay` in `desk.gd`), so the hero never sticks out on the way.
@@ -278,7 +275,7 @@ ONLY=<part> node dev/deadlock/godot.mjs   after any change to index.html, godot/
 node dev/deadlock/update.mjs            after any change to index.html, parts.js, kinds.js or pack.mjs: a stored page meets a new version
 ```
 
-Only for the two older versions: `office.mjs` (`office.html`) and `browser.mjs` (`old.html`).
+Only for the flat site: `browser.mjs` (`old.html`).
 
 `dev/readme.md` has the setup and the other tools.
 

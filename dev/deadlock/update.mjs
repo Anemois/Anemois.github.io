@@ -7,7 +7,7 @@
 //   - the line cut: the page stays, and "Try again" brings the file,
 //   - no page ever runs scripts or styles of two versions; ?src runs on the sources.
 //
-//   node dev/deadlock/update.mjs                  index.html and office.html, side by side
+//   node dev/deadlock/update.mjs                  the page to its next version
 //   BEFORE=<folder> node dev/deadlock/update.mjs  also from the page of an older version of the site to today's (git archive <commit> deadlock | tar -x -C <folder>)
 //
 // The second version is the first with other names, so nothing has to be packed. No data is served: the papers
@@ -37,7 +37,8 @@ function version(folder, page, v, as = (x) => x) {
 }
 const names = fs.readdirSync(path.join(site, "deadlock/pack")).filter((n) => n !== "made.json");
 const other = (text) => names.reduce((s, n) => s.replaceAll(n, n.replace(/[0-9a-f]{8}/, (h) => [...h].reverse().join(""))), text);
-// what the board says once the scripts have run, the links over a paper, and the scripts that come by themselves
+// what the board says once the scripts have run, the links over a paper, and the scripts that come by themselves; OFFICE: in the
+// three.js office, the page until Dec 30, 2026 (BEFORE)
 const TODAY = {board: "#plain:not([hidden]) .pl-nav", links: 2, all: ["start", "player", "study", "hero", "matchcase", "item", "air"]};
 const OFFICE = {board: ".pl-doc .leads", links: 10, all: ["start", "plain", "player", "study", "hero", "match", "item"]};
 const before = process.env.BEFORE && path.resolve(process.env.BEFORE), old = before && (/window\.godot/.test(fs.readFileSync(path.join(before, "deadlock/index.html"), "utf8")) ? TODAY : OFFICE);
@@ -250,7 +251,6 @@ async function meet(name, [from, to], first, second = first) {
 
 await Promise.all([
     meet("index.html", [version(site, "index.html", 1), version(site, "index.html", 2, other)], TODAY),
-    meet("office.html", [version(site, "office.html", 1), version(site, "office.html", 2, other)], OFFICE),
     before && meet("from the older page", [version(before, "index.html", 1), version(site, "index.html", 2)], old, TODAY),
 ]);
 await browser.close();

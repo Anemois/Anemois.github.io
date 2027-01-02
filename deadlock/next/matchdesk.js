@@ -9,10 +9,9 @@ import { makeLookups } from "./data/lookups.js";
 import { part } from "./parts.js";
 
 
-// `paper`: what it is written with, office.html's look (matchtyped.js) or the new one (matchcase.js), each a script of its own: matchPaper, matchCard,
-// matchWaiting, matchMissing; `onMapPaper` where the Board is a paper; `story(A)`, the map table's words on what decided it; `more()` fetches the
-// sheets behind the first one, where they are a script of their own.
-// `board`: the match on the map table (matchtable.js) or, without one, as `onMapPaper` (plain.js), opened when the address names the Board
+// `paper`: what it is written with (matchcase.js): matchPaper, matchCard, matchWaiting, matchMissing; `story(A)`, the map table's words on what
+// decided it; `more()` fetches the sheets behind the first one, a script of their own.
+// `board`: the match on the map table (matchplay.js), opened when the address names the Board
 export const matchDesk = (paper) => ({ caseFile, board }) => (desk) => {
 
     // null until those sheets are here, {} when they didn't come
@@ -136,7 +135,7 @@ export const matchDesk = (paper) => ({ caseFile, board }) => (desk) => {
         // on the Board the match is laid on the table, once for each address: what comes later only adds names
         // and mustn't stop it playing
         if(q.tab === "board" && !state.laid)
-            board?.open(F, q, { back: addressOf(tab, q.p, { tu: q.tu, dm: q.dm }), lookups: L, paper: paper.onMapPaper, story: F.A?.won != null ? paper.story?.(F.A) || null : null, addressOf: (keep) => addressOf("board", q.p, { f: q.f, ...keep }) });
+            board?.open(F, q, { back: addressOf(tab, q.p, { tu: q.tu, dm: q.dm }), lookups: L, story: F.A?.won != null ? paper.story?.(F.A) || null : null, addressOf: (keep) => addressOf("board", q.p, { f: q.f, ...keep }) });
         else if(q.tab === "board")
             board?.named(L);
         state.laid = q.tab === "board";

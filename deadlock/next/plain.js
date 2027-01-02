@@ -1,7 +1,5 @@
-// The page without the room, for a browser that can't draw 3D: the same documents, typed on the same
-// papers, on a plain dark page. Every address opens the document it opens in the office, and every
-// link stays on this page. The files on the desk come from the same kinds the office's desk uses.
-// In index.html the home document is the board itself (#clues, css/board.css): here only the open cases are typed.
+// Every address as a paper or an object of its own, before the Godot room is there and without it. The home document is the
+// board itself (#clues, css/board.css): here only the open cases are typed.
 
 import { LEADS } from "./leads.js";
 import { fileKind } from "./kinds.js";
@@ -33,18 +31,15 @@ const NAMES = { "#/heroes": "The line-up", "#/items": "The shelf", "#/players": 
 // show() types the document the address names; refresh() after new data.
 export function openPlain({ root, caseFile, room = false }) {
 
-    // index.html has the new look: its board is the menu, so over a paper there is only the way back
-    const art = !!window.godot;
-    root.innerHTML = (art ? `<nav class="pl-nav" aria-label="The way back"><a class="pl-home" href="../index.html">Home</a><a class="pl-up" href="#/"></a></nav>` :
-        `<nav class="pl-nav" aria-label="Pages"><a href="../index.html">Home</a><a href="#/" data-lead="">The case files</a>` +
-        LEADS.map((l) => `<a href="${l.href}" data-lead="${l.id}">${esc(l.label)}</a>`).join("") + `</nav>`) +
+    // (the board is the menu, so over a paper there is only the way back)
+    root.innerHTML = `<nav class="pl-nav" aria-label="The way back"><a class="pl-home" href="../index.html">Home</a><a class="pl-up" href="#/"></a></nav>` +
         `<div class="pl-doc"></div><div class="pl-file" hidden><aside class="folder-cover" aria-label="The card in the file"></aside>` +
         `<article class="folder-sheet" aria-label="The file"></article></div>`;
     const $ = (s) => root.querySelector(s);
     const doc = $(".pl-doc"), file = $(".pl-file"), sheet = $(".folder-sheet"), cover = $(".folder-cover");
     const ctx = { api: caseFile.api, live: (key, ask) => caseFile.cache.live(key, ask) };
     // which document is wanted: an answer to an older question is dropped
-    let asked = 0, open = null, board = null, shown = null, typedAt = null, was = "";
+    let asked = 0, open = null, shown = null, typedAt = null, was = "";
     // `typed`: once the first paper can be read; `whole`: once all of it is in, or it is known that it never will be
     const first = {}, typed = new Promise((r) => (first.typed = r)), whole = new Promise((r) => (first.whole = r));
     const done = () => (first.typed(), first.whole());
@@ -88,7 +83,7 @@ export function openPlain({ root, caseFile, room = false }) {
     let played = null;
     // a match's Board: it plays on the map table (matchplay.js), or is the map with everyone on it at the address's second and steps
     // to the next event. `named`: the heroes' names came after it was laid
-    const boards = art ? {
+    const boards = {
         open(...match) {
 
             if(!played)
@@ -99,20 +94,10 @@ export function openPlain({ root, caseFile, room = false }) {
 
         },
         named: (lookups) => played?.there && play.its.named(lookups),
-    } : {
-        open: (F, q, how) => (board = { F, q, ...how }),
-        named(lookups) {
-
-            if(!board)
-                return;
-            board.lookups = lookups;
-            layBoard();
-
-        },
     };
     const files = {
-        player: fileKind("player", { caseFile, art, names: (id) => stations.players?.nameOf(id) || "" })(desk), hero: fileKind("hero", { caseFile, art })(desk),
-        match: fileKind("match", { caseFile, art, board: boards })(desk), item: fileKind("item", { caseFile, art, bagOf: () => null })(desk),
+        player: fileKind("player", { caseFile, art: true, names: (id) => stations.players?.nameOf(id) || "" })(desk), hero: fileKind("hero", { caseFile, art: true })(desk),
+        match: fileKind("match", { caseFile, board: boards })(desk), item: fileKind("item", { caseFile, art: true, bagOf: () => null })(desk),
     };
 
 
@@ -149,7 +134,7 @@ export function openPlain({ root, caseFile, room = false }) {
 
         async players(query, text, put) {
 
-            const form = (note) => `<h2>${art ? "Find a player" : "Players"}</h2><form class="pl-search" role="search"><label for="pl-name">Player name, Steam id or Steam profile link</label>` +
+            const form = (note) => `<h2>Find a player</h2><form class="pl-search" role="search"><label for="pl-name">Player name, Steam id or Steam profile link</label>` +
                 `<input id="pl-name" name="q" type="search" autocomplete="off" spellcheck="false" value="${esc(text)}"><button>Search</button></form>${note}`;
             if(!text)
                 return form("");
@@ -162,11 +147,6 @@ export function openPlain({ root, caseFile, room = false }) {
         },
 
     };
-
-
-    // the papers of objects that index.html shows as pages of their own: a script it never needs
-    let papers = null;
-    const flat = () => (papers ||= part(() => import("./flat.js")).then((m) => m.openFlat({ root, caseFile, ctx, go })));
 
 
     // objects of the Godot room that show a page's document themselves (bridge.js): page -> {show, leave}, and `takes` where
@@ -243,14 +223,10 @@ export function openPlain({ root, caseFile, room = false }) {
         go("#/board");
 
     } })));
-    if(art) {
-
-        Object.assign(stations, { matches: film, board: table, items: rack, leaderboard: ladder, pro: report, patches: notes });
-        // whoever points at a match's Board is about to go there
-        for(const what of ["pointerover", "focusin"])
-            root.addEventListener(what, (e) => e.target.closest?.("a[href*='tab=board']") && play.come().catch(() => {}));
-
-    }
+    Object.assign(stations, { matches: film, board: table, items: rack, leaderboard: ladder, pro: report, patches: notes });
+    // whoever points at a match's Board is about to go there
+    for(const what of ["pointerover", "focusin"])
+        root.addEventListener(what, (e) => e.target.closest?.("a[href*='tab=board']") && play.come().catch(() => {}));
 
 
     // a match's Board that never comes: the sheet says why
@@ -259,7 +235,7 @@ export function openPlain({ root, caseFile, room = false }) {
         played = null;
         play.leave();
         document.documentElement.classList.remove("at-station");
-        layBoard();
+        file.hidden = !open;
 
     }
 
@@ -315,19 +291,12 @@ export function openPlain({ root, caseFile, room = false }) {
         else if(trail.at(-1) !== location.hash)
             trail.push(location.hash);
         laid?.show(!!kind && placeFromHash() === "desk", { title: stations.players?.nameOf(Number(key)) || spoken(key), label: labelOf(trail.at(-2)) });
-        played = art && kind === "match" && boardFromHash() ? {} : null;
+        played = kind === "match" && boardFromHash() ? {} : null;
         const lent = played ? play : kind ? null : stations[page], station = lent?.takes?.() === false ? null : lent;
         document.documentElement.classList.toggle("at-station", !!station);
         for(const other of [...Object.values(stations), play])
             if(other !== station)
                 other.leave();
-        const lead = { player: "players", hero: "heroes", match: "matches", item: "items" }[page] || page;
-        for(const a of root.querySelectorAll(".pl-nav a[data-lead]"))
-            a.dataset.lead === lead ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
-        // on a phone the pages slide in one row: keep the open one in view
-        const nav = $(".pl-nav"), on = nav.querySelector("[aria-current]");
-        if(on)
-            nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 60;
         const way = $(".pl-up"), to = upFrom();
         if(way)
             Object.assign(way, { href: to, textContent: `← ${kind ? labelOf(trail.at(-2)) : NAMES[to.split("?")[0]] || "The board"}` });
@@ -340,7 +309,6 @@ export function openPlain({ root, caseFile, room = false }) {
         was = now;
         if(kind) {
 
-            board = null;
             if(played) {
 
                 const mine = played;
@@ -356,7 +324,7 @@ export function openPlain({ root, caseFile, room = false }) {
 
             }
             files[kind].show(kind === "player" ? Number(key) : kind === "match" ? key : key.toLowerCase(), query);
-            return layBoard();
+            return;
 
         }
         shown = caseFile.here().S;
@@ -390,24 +358,11 @@ export function openPlain({ root, caseFile, room = false }) {
             }
 
         };
-        const type = docs[page] || (!art && LEADS.some((l) => l.id === page) && (await flat())[page]) || docs[""];
+        const type = docs[page] || docs[""];
         put(await type(query, key, put));
         done();
 
     }
-
-
-    // the match's Board stands in place of its sheet once the match has come
-    function layBoard() {
-
-        const here = open === "match" && !!board;
-        file.hidden = !open || here || !!played;
-        doc.hidden = !!open && !here;
-        if(here)
-            doc.innerHTML = board.paper(board);
-
-    }
-    new MutationObserver(() => open && layBoard()).observe(sheet, { childList: true });
 
 
     // ------------------------------------------------------------ hands

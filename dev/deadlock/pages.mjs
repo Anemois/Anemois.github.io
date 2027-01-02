@@ -10,7 +10,6 @@
 //                                                    job asked must come from the same hour, or a build that was played or edited in
 //                                                    between has another win rate or other items on one side
 //   ONLY=same|parts|faults|player|match                     one part (HALF=1 or 2: every other page of "same")
-//   PAGE=office.html                                        the three.js office's papers instead of the page visitors get
 //   BEFORE=<folder> AT="<address> <address>"          only this: the same words as an older version of the site says at those
 //                                                    addresses (git worktree add <folder> <commit>); a busy player's next game
 //                                                    comes between the answers of the two, so start with an empty TAPE
@@ -32,7 +31,7 @@ const from = path.resolve(process.env.FILES || "deadlock-files");
 const read = (name) => JSON.parse(fs.readFileSync(path.join(from, name), "utf8"));
 const index = read("v2/index.json"), small = Object.fromEntries(["boot", "lineup"].map((n) => [n, read(`v2/${n}.${index.files[n]}.json`)]));
 const S = offHalves(uncut(read("snapshot.json")), unpack(small, index.t));
-const only = process.env.ONLY, PAGE = process.env.PAGE || "index.html";
+const only = process.env.ONLY;
 let failed = 0, passed = 0;
 const fail = (msg) => failed++ < 25 && console.error("FAIL:", msg);
 const expect = (ok, msg) => (ok ? passed++ : fail(msg));
@@ -107,7 +106,7 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
-const at = (state, hash, version = "") => `${base}${version}/deadlock/${version ? process.env.BEFORE_PAGE || PAGE : PAGE}?nogl&api=${base}/api&data=${base}/raw-${state}/snapshot.json${hash}`;
+const at = (state, hash, version = "") => `${base}${version}/deadlock/${version && process.env.BEFORE_PAGE || "index.html"}?nogl&api=${base}/api&data=${base}/raw-${state}/snapshot.json${hash}`;
 
 
 async function launch() {
@@ -219,12 +218,10 @@ function compare(got, want, msg) {
 
 // where a page has what the checks below look at: the games of a player, a number that is still on its way, what the comparison with the same build
 // says; whether a match's items are there, its first score and name, a mistake, usual buy times, what the Board says
-const LOOKS = {
-    "index.html": {games: ".case-games li", waits: "#plain .case-lead strong, #plain .case-games strong, #plain .page b", timing: /sooner than \d+% with the same build/,
-        bought: ".mf-player .case-goods li", score: ".mf-player summary strong", name: ".mf-player summary b", mistake: "[data-sheet=mistakes] :is(.case-lead, .case-scale, .case-both, .block)", usual: /against usual|usually/, board: /^\d+ kills$|Everyone|alive/im},
-    "office.html": {games: "table.games tbody tr", waits: ".score .pending", timing: /Core items sooner than \d+%/,
-        bought: ".mf-items .it", score: ".mf-score", name: ".mf-player .nm", mistake: ".mist, .mcl-chip", usual: /^[+−]\d+:\d\d$/m, board: /ON THE MAP/i},
-}, LOOK = LOOKS[PAGE];
+const LOOK = {
+    games: ".case-games li", waits: "#plain .case-lead strong, #plain .case-games strong, #plain .page b", timing: /sooner than \d+% with the same build/,
+    bought: ".mf-player .case-goods li", score: ".mf-player summary strong", name: ".mf-player summary b", mistake: "[data-sheet=mistakes] :is(.case-lead, .case-scale, .case-both, .block)", usual: /against usual|usually/, board: /^\d+ kills$|Everyone|alive/im,
+};
 const HEROES = (process.env.HEROES || "haze,infernus,graves").split(",");
 const slug = (n) => n.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const ITEMS = Object.values(S.assets.items).filter((_, i) => i % 26 === 0).map((i) => slug(i.name));

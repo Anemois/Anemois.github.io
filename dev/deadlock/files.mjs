@@ -28,7 +28,7 @@ const v2 = await load("next/data/v2.js"), disk = await load("files.js"), {boardN
 const D = {look: await load("next/data/lookups.js"), line: await load("next/data/heroline.js"), hero: await load("next/data/herofile.js"), against: await load("next/data/heroagainst.js"),
     items: await load("next/data/items.js"), pro: await load("next/data/pro.js"), reels: await load("next/data/reels.js"), core: await load("core.js")};
 const P = {line: await load("next/papers/heroes/list.js"), hero: await load("next/papers/hero/file.js"), items: await load("next/papers/items.js"), item: await load("next/papers/item.js"),
-    pro: await load("next/papers/pro.js"), screen: await load("next/papers/matches/screen.js")};
+    pro: await load("next/papers/report.js"), screen: await load("next/papers/matches/screen.js")};
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "deadlock-files-"));
 let failed = 0, passed = 0;
@@ -155,11 +155,16 @@ function papers(S, F) {
             for(const sort of ["pick", "wr", "kda", "nw"]) {
 
                 const state = {c, range, sort, dir: null, hero: null};
-                const [got, want] = [[U, L], [S, look]].map(([X, l]) => P.pro.wirePaper(D.pro.proReport(X, l, state), state, {builds: [], H: l.hero, I: l.item, A: l.ability}));
-                paper(...[got, want].map(sort === "kda" ? anyOrder : (x) => x), `the wire: ${c}, ${range} days by ${sort}`);
+                const [got, want] = [[U, L], [S, look]].map(([X, l]) => {
+
+                    const R = D.pro.proReport(X, l, state);
+                    return P.pro.reportTitle(R) + P.pro.heroRow(R, l.hero, state) + P.pro.habits(R, {H: l.hero, I: l.item}) + P.pro.allHeroes(R, l.hero, state) + P.pro.reportLine(R, "");
+
+                });
+                paper(...[got, want].map(sort === "kda" ? anyOrder : (x) => x), `the pros: ${c}, ${range} days by ${sort}`);
 
             }
-        same(U.pro.players.map((p) => [p.account_id, p.name, p.dlns, p.e6]), S.pro.players.map((p) => [p.account_id, p.name, p.dlns, p.e6]), `the wire: ${c}, the pros`);
+        same(U.pro.players.map((p) => [p.account_id, p.name, p.dlns, p.e6]), S.pro.players.map((p) => [p.account_id, p.name, p.dlns, p.e6]), `the pros: ${c}, the pros`);
 
     }
 

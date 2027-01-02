@@ -12,8 +12,8 @@ import {cluesLinks, cluesStyle} from "../../deadlock/next/papers/clues.js";
 
 export const REPACK = "run node dev/deadlock/pack.mjs";
 export const hashOf = (text) => createHash("sha256").update(String(text).replace(/\r\n/g, "\n")).digest("hex").slice(0, 12);
-// the line of index.html and office.html that names the packed files, and index.html's for the engine and the room
-export const PAGES = ["index.html", "office.html"];
+// the page, its line that names the packed files, and the one for the engine and the room
+export const PAGE_FILE = "deadlock/index.html";
 export const LINE = /window\.pack = (\{.*\});/;
 export const GODOT = /window\.godot = (\{.*\});/;
 
@@ -84,10 +84,9 @@ export function packProblems(root) {
     for(const name of fs.readdirSync(at("pack")))
         if(name !== "made.json" && !made.files[name])
             said.push(`deadlock/pack/${name} belongs to no page: delete it, or ${REPACK}`);
-    for(const page of PAGES)
-        if(fs.readFileSync(at(page), "utf8").match(LINE)?.[1] !== JSON.stringify(made.pages[page]))
-            said.push(`deadlock/${page} doesn't name the packed files: ${REPACK}`);
-    const html = fs.readFileSync(at("index.html"), "utf8");
+    const html = fs.readFileSync(path.join(root, PAGE_FILE), "utf8");
+    if(html.match(LINE)?.[1] !== JSON.stringify(made.pack))
+        said.push(`${PAGE_FILE} doesn't name the packed files: ${REPACK}`);
     if(![GODOT, PLAN, LINKS, DESK, PAGE].every((x) => x.test(html)) || withRoom(root, html, made) !== html)
         said.push(`deadlock/index.html doesn't have the engine, the room or the board's leads as they are: ${REPACK}`);
     if(JSON.parse(fs.readFileSync(at("web/still.json"), "utf8")).of !== stillOf(root))

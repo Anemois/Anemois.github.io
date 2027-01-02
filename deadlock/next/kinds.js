@@ -9,7 +9,7 @@ const spoken = (slug) => slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperC
 const KINDS = {
     player: { home: "cabinet", label: "The player", load: () => import("./playerdesk.js").then((m) => m.playerKind) },
     hero: { home: "line", label: "The hero", load: () => import("./herodesk.js").then((m) => m.heroKind) },
-    match: { home: "projector", label: "The match", load: (art) => (art ? import("./matchcase.js") : import("./matchtyped.js")).then((m) => m.matchKind) },
+    match: { home: "projector", label: "The match", load: () => import("./matchcase.js").then((m) => m.matchKind) },
     item: { home: "shelf", label: "The item", load: () => import("./itemdesk.js").then((m) => m.itemKind) },
 };
 const LOST = `<p class="stamp big">File missing</p><p class="nothing" role="status">Part of the page didn't come. <button type="button" class="retry">Try again</button></p>`;
@@ -23,7 +23,7 @@ export const fileKind = (name, given) => (desk) => {
     // `wanted`: the file asked for while the script is on its way
     let file = null, coming = null, wanted = null;
 
-    const come = (again) => (coming ||= part(() => load(given.art), { again }).then((make) => (file = make(given)(desk))).finally(() => (coming = null)));
+    const come = (again) => (coming ||= part(load, { again }).then((make) => (file = make(given)(desk))).finally(() => (coming = null)));
 
     function open(again = false) {
 
@@ -68,10 +68,10 @@ export const fileKind = (name, given) => (desk) => {
 
 // the scripts of every kind, once the page itself has come to rest: a file opened from here on waits only for
 // its numbers. Not where the visitor saves data
-export function allKinds({ art = false } = {}) {
+export function allKinds() {
 
     if(!navigator.connection?.saveData)
         for(const { load } of Object.values(KINDS))
-            load(art).catch(() => {});
+            load().catch(() => {});
 
 }

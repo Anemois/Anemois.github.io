@@ -3852,7 +3852,7 @@ const parts = {
                 // (the pages that send one on drop what they are asked, "?nogl" too)
                 await inTurns(flat ? 4 : 2, all.filter((a) => !flat || a.at != null).map((a) => async () => {
 
-                    const it = {...a, ...a.now}, what = `${size[0]} px${flat ? ", no room" : ""}: ${a.at ?? a.page}`, own = await browser.newContext({viewport: {width: size[0], height: size[1]}, hasTouch: size[0] < 500});
+                    const it = a, what = `${size[0]} px${flat ? ", no room" : ""}: ${a.at ?? a.page}`, own = await browser.newContext({viewport: {width: size[0], height: size[1]}, hasTouch: size[0] < 500});
                     const tab = await own.newPage(), errors = [];
                     tab.on("pageerror", (e) => errors.push(e.message));
                     await tab.addInitScript(count);
@@ -3874,11 +3874,11 @@ const parts = {
                     expect(!miss.length && !errors.length, `${what}: ${[...miss, ...errors].join("; ")}`);
                     if(a.same) {
 
-                        const [was, is] = [await listed(a), await firsts(tab, a.same[2], a.from)];
+                        const [was, is] = [await listed(a), await firsts(tab, a.same[1], a.from)];
                         expect(was && was === is, `${what}: the flat site lists ${was}, this page ${is}`);
                         // (the whole ladder is one list now: a later page of it is the place it is pulled to)
                         if(a.from)
-                            expect(await tab.evaluate(([css, from]) => { const r = document.querySelectorAll(css)[from].getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }, [a.same[2], a.from]), `${what}: number ${a.from + 1} isn't in view`);
+                            expect(await tab.evaluate(([css, from]) => { const r = document.querySelectorAll(css)[from].getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }, [a.same[1], a.from]), `${what}: number ${a.from + 1} isn't in view`);
 
                     }
                     if(process.env.SHOOT)

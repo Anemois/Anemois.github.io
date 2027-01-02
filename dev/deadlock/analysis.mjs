@@ -27,7 +27,7 @@ const {distsByHero} = await load("playerstats.js");
 const files = fs.readdirSync(path.join(site, "deadlock/next/match")).filter((f) => f.endsWith(".js"));
 const neu = Object.assign({}, ...await Promise.all(files.map((f) => load(`next/match/${f}`))));
 
-const [{trimMatch}, {matchFile, sheetsOf}, {matchPaper}, {makeLookups}, {pack, unpack}] = await Promise.all(["data/matches", "data/matchfile", "papers/match/file", "data/lookups", "data/v2"].map((f) => load(`next/${f}.js`)));
+const [{trimMatch}, {matchFile, sheetsOf}, {matchPaper}, {makeLookups}, {pack, unpack}, {sheets: papers}] = await Promise.all(["data/matches", "data/matchfile", "papers/match/case", "data/lookups", "data/v2", "papers/match/sheets/all"].map((f) => load(`next/${f}.js`)));
 
 // what today's analysis also hands out for the study script alone: studyOf's in the new code
 const STUDY = ["picks", "fightsLost", "awayFrom", "objLow", "falls", "late", "lateRate"];
@@ -137,7 +137,7 @@ function kept(mi, S, look, whole, small) {
     const H = matchFile(id, mine, {S, dists: small});
     same(F.A?.players.map((P) => P.mistakes.map((m) => m.key + m.sure)), H.A?.players.map((P) => P.mistakes.map((m) => m.key + m.sure)), `${where}, small typical players: the mistakes`);
     for(const {k} of sheetsOf(F).filter((x) => x.k !== "board"))
-        same(...[F, H].map((x) => matchPaper(x, {H: look.hero, I: look.item}, {tab: k, addressOf: () => "#"})), `${where}, small typical players: the ${k} sheet`);
+        same(...[F, H].map((x) => matchPaper(x, {H: look.hero, I: look.item}, {tab: k, papers, addressOf: () => "#"})), `${where}, small typical players: the ${k} sheet`);
     count("sheets typed from what is kept", sheetsOf(F).length - 1);
 
 }

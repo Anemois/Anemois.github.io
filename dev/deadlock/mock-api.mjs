@@ -93,7 +93,7 @@ function damageMatrix(m) {
 
 
 const DLNS = [1049966963, 244109796, 298305257, 87241154];
-const NOW = Math.floor(Date.now() / 1000);
+const NOW = Number(process.env.NOW) || Math.floor(Date.now() / 1000);
 // the patch notes, as the game's forum had them whole
 const PATCHES = [{ title: "Gameplay Update - 12-01-2026", pub_date: new Date((NOW - 43200) * 1000).toISOString(), link: "https://forums.playdeadlock.com/threads/1/",
     content_encoded: "<p>[ Heroes ]</p><ul><li>Test Hero 3: Ability 3.2 cooldown reduced from 20s to 18s</li><li>Test Hero 4: base health +20</li></ul><p>[ Items ]</p><ul><li>Test Item 2: cost reduced</li></ul>" },
@@ -260,6 +260,9 @@ createServer(async (req, res) => {
     for await (const c of req) body += c;
     const send = (o) => { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); res.end(JSON.stringify(o)); };
     if(req.method === "OPTIONS") { res.writeHead(204, { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" }); return res.end(); }
+    // at a fixed moment the same question always has the same answer, whatever was asked before (a clock's second in it doesn't count)
+    if(process.env.NOW)
+        seed = [...url.pathname, ...url.search.replace(/min_unix_timestamp=\d+/, ""), ...body].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 2147483646, 7) + 1;
     switch(url.pathname) {
         case "/v1/assets/heroes": return send(HEROES);
         case "/v1/assets/items": return send([...ITEMS, ...ABILITIES]);

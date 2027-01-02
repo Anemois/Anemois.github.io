@@ -329,11 +329,11 @@ const SCREENS = {
     matches: ["#/matches", `document.querySelector(".rl-match, .pl-reels li")`, `document.querySelector(".rl-match, .pl-reels li")`],
     // the map, then the heroes beside it (before goal 19: one drawing of both)
     table: ["#/board", `document.querySelector(".pl-map") || document.querySelector(".ms-streets")`, `document.querySelector(".pl-map, .tb-hero img")`],
-    // the heroes with their numbers, and the builds (in office.html: the strip)
+    // the heroes with their numbers, and the builds (on older pages: the strip)
     pro: ["#/pro", `document.querySelector(".wr-strip, .rp:not(.away) .rp-row li")`, `document.querySelector(".wr-strip, .rp:not(.away) .rp-builds li")`],
     progroup: ["#/pro?c=e6&range=30", `document.querySelector(".wr-strip, .rp:not(.away) .rp-row li")`, `document.querySelector(".wr-strip, .rp:not(.away) .rp-builds li")`],
     ladder: ["#/leaderboard", `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr, .ld:not(.away) .ld-list li")`, `document.querySelector(".wt-sheet a, .wt-sheet li, .wt-sheet tr, .ld:not(.away) .ld-list li")`],
-    // the items with names and numbers, then with every picture in view (in office.html: the list)
+    // the items with names and numbers, then with every picture in view (on older pages: the list)
     shelf: ["#/items", `document.querySelector(".ev-list table, .sf-row li")`, `document.querySelector(".ev-list table") || (document.querySelector(".sf-row img.in") && !document.querySelector(".sf-row img[src]:not(.in)"))`],
     item: ["#/item/toxic-bullets", READY, READY],
     patches: ["#/patches", `document.querySelector(".tw-lines li, .nt:not(.away) .nt-sheet li")`, `document.querySelector(".tw-lines a, .nt:not(.away) .nt-group a") || document.querySelector(".tw-lines li")`],
