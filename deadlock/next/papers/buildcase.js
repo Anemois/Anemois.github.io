@@ -45,3 +45,13 @@ export function builds(name, list, { I, order = () => "" }, title = "Best build"
         `<strong>${pct(b.wins / b.matches)}</strong></summary><div>${copy(b)}${whole(b, env)}</div></details>`).join("")) : "");
 
 }
+
+
+// The same as a list to copy from, each a line that unfolds the build whole: for a file whose first screen says what the pros buy.
+// The most wins first, and the pros' after the Eternus ones, as theirs stand on a handful of games
+export function copies(name, list, env) {
+
+    const row = (b) => `<li><details class="case-fold" data-build="${esc(b.id)}"><summary><strong>${pct(b.wins / b.matches, 0)}</strong><span><b>${esc(b.name)}</b><small>${b.author ? `<span class="by">${esc(b.author.name)}, </span>` : ""}won ${num(b.wins)} of ${num(b.matches)} ${b.group === "pro" ? "pro" : "Eternus"} games</small></span></summary><div>${whole(b, env)}</div></details>${copy(b)}</li>`;
+    return list?.length ? block("Builds to copy", `<ol class="case-copies">${list.slice().sort((a, b) => (a.group === "pro") - (b.group === "pro") || b.wins / b.matches - a.wins / a.matches).map(row).join("")}</ol>`) : builds(name, list, env, "Builds to copy");
+
+}

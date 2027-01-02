@@ -936,15 +936,15 @@
 }
 
 
-/* an item beside the others of its kind, one line each */
-.case.item .case-scale.close {
+/* an item beside the others of its kind, a hero by rank: one line each */
+.case:is(.hero, .item) .case-scale.close {
 
     --who: 15.5rem;
 
 }
 
 
-.case.item .close .who {
+.case:is(.hero, .item) .close .who {
 
     font-size: var(--t-m);
     white-space: nowrap;
@@ -952,7 +952,7 @@
 }
 
 
-.case.item .close .who b {
+.case:is(.hero, .item) .close .who b {
 
     font-size: inherit;
 
@@ -963,6 +963,429 @@
 .case-scale .on :is(b, strong) {
 
     color: var(--signal-ink);
+
+}
+
+
+/* ------------------------------------------------------------ a hero: whether they win */
+
+/* (close enough that all of it is in sight on a laptop) */
+.case.hero .case-top {
+
+    gap: 1rem;
+    padding-bottom: 1rem;
+
+}
+
+
+.case.hero.left .block {
+
+    margin-top: 1rem;
+
+}
+
+
+.case.hero .case-big {
+
+    font-size: 8.5rem;
+
+}
+
+
+/* (the place beside the number is the hero's) */
+.case.hero .case-lead {
+
+    flex-wrap: wrap;
+    gap: 0.75rem 0;
+
+}
+
+
+.case.hero .case-lead p {
+
+    flex: 0 0 100%;
+    gap: 0.125rem;
+    margin: 0 !important;
+
+}
+
+
+.case.hero .close .row {
+
+    height: 1.875rem;
+
+}
+
+
+.case.hero .close .who span {
+
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+
+}
+
+
+.case.hero .close .who small {
+
+    color: var(--ink-2);
+    font-size: 0.8125rem;
+
+}
+
+
+/* day by day, red where a hero wins as often as they lose; the dot is today */
+.case-weeks {
+
+    position: relative;
+    height: 3.5rem;
+    margin-right: 0.375rem;
+
+}
+
+
+.case-weeks svg {
+
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+
+}
+
+
+.case-weeks path {
+
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2.5px;
+    vector-effect: non-scaling-stroke;
+
+}
+
+
+.case-weeks i {
+
+    position: absolute;
+    left: 0;
+    right: -0.375rem;
+    height: 2px;
+    margin-top: -1px;
+    background: var(--signal-ink);
+
+}
+
+
+.case-weeks b {
+
+    position: absolute;
+    left: 100%;
+    width: 0.625rem;
+    height: 0.625rem;
+    margin: -0.3125rem;
+    border-radius: 50%;
+    background: var(--ink);
+
+}
+
+
+.case-foes {
+
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+
+}
+
+
+.plain .case-foes h4 {
+
+    margin: 0 0 0.25rem;
+    font-size: var(--t-m);
+    line-height: 1.2;
+
+}
+
+
+.case-foes ol {
+
+    display: flex;
+    gap: 0.125rem;
+
+}
+
+
+.case-foes a {
+
+    display: block;
+    text-align: center;
+    text-decoration: none;
+
+}
+
+
+.case-foes :is(img, b) {
+
+    display: block;
+    line-height: 1.2;
+
+}
+
+
+.case-foes img {
+
+    width: 2.75rem;
+    height: 2.75rem;
+
+}
+
+
+.case-foes + .case-note {
+
+    margin-top: 0.25rem !important;
+    font-size: 0.8125rem;
+
+}
+
+
+/* ------------------------------------------------------------ a hero: how they are played */
+
+/* The pros' items on a clock: a row for each kind, in the shop's colour for it, each item over the minute it is done */
+.case-clock {
+
+    --lane: 6.25rem;
+
+    position: relative;
+    height: calc(var(--lanes) * var(--lane) + 1.25rem);
+    margin-top: 0.75rem;
+    padding-left: 4.75rem;
+
+}
+
+
+.case-clock :is(.weapon, .vitality, .spirit) {
+
+    --kind: #c9822e;
+
+}
+
+
+.case-clock .vitality {
+
+    --kind: #5f9a46;
+
+}
+
+
+.case-clock .spirit {
+
+    --kind: #8a62b8;
+
+}
+
+
+.case-clock > p {
+
+    position: absolute;
+    top: calc(var(--row) * var(--lane));
+    left: 0;
+    box-sizing: border-box;
+    height: calc(var(--lines) * var(--lane) - 0.5rem);
+    padding: 0.875rem 0 0 0.5rem;
+    border-left: 4px solid var(--kind);
+    font-size: var(--t-s);
+    font-weight: 600;
+
+}
+
+
+.case-clock > div {
+
+    position: relative;
+    height: 100%;
+
+}
+
+
+.case-clock i {
+
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--x);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 4rem;
+    margin-left: -2rem;
+    background: linear-gradient(var(--rule), var(--rule)) 50% 0 / 1px calc(100% - 1.25rem) no-repeat;
+    color: var(--ink-2);
+    font-size: 0.8125rem;
+    font-style: normal;
+    line-height: 1.25rem;
+
+}
+
+
+.case-clock li {
+
+    position: absolute;
+    top: calc(var(--row) * var(--lane));
+    left: var(--x);
+    width: 11.75%;
+    transform: translateX(-50%);
+
+}
+
+
+.case-clock li a {
+
+    display: block;
+    background: var(--paper);
+    line-height: 1;
+    text-align: center;
+    text-decoration: none;
+
+}
+
+
+.case-clock .goods {
+
+    width: 3rem;
+    margin: 0 auto;
+
+}
+
+
+.case-clock .core .goods {
+
+    outline: 2px solid var(--kind);
+
+}
+
+
+.case-clock :is(b, span) {
+
+    display: block;
+
+}
+
+
+.case-clock b {
+
+    margin-top: 0.3rem;
+    font-size: var(--t-s);
+
+}
+
+
+.case-clock span {
+
+    margin-top: 0.1rem;
+    color: var(--ink-2);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+
+}
+
+
+/* the skill order: a row for each ability, and in it the number of every point that goes there */
+.case-points li {
+
+    display: grid;
+    grid-template-columns: 2rem 7rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.5rem;
+    border-bottom: 1px solid var(--rule);
+
+}
+
+
+.case-points img {
+
+    width: 2rem;
+    height: 2rem;
+    border-radius: 4px;
+    background: var(--ink);
+
+}
+
+
+.case-points b {
+
+    overflow: hidden;
+    line-height: 1.05;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+}
+
+
+.case-points span {
+
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    gap: 0.1875rem;
+
+}
+
+
+.case-points i {
+
+    height: 1.75rem;
+    background: rgb(22 22 21 / 0.1);
+    font-size: var(--t-s);
+    font-style: normal;
+    font-weight: 600;
+    line-height: 1.75rem;
+    text-align: center;
+
+}
+
+
+.case-points .on {
+
+    background: var(--ink);
+    color: var(--chalk);
+
+}
+
+
+/* builds to copy: a press on the line unfolds it, one on the button takes its number */
+.case-copies li {
+
+    position: relative;
+    border-bottom: 1px solid var(--rule);
+
+}
+
+
+.case-copies .case-fold summary {
+
+    grid-template-columns: 3.25rem minmax(0, 1fr) 0.625rem;
+    min-height: 3.5rem;
+    padding-right: 10.5rem;
+    border: 0;
+
+}
+
+
+.case-copies .case-fold strong {
+
+    text-align: left;
+
+}
+
+
+.plain .case-copies [data-copy] {
+
+    position: absolute;
+    top: 0.375rem;
+    right: 0;
+    width: 9.75rem;
+    padding: 0;
+    white-space: nowrap;
 
 }
 
@@ -1072,28 +1495,6 @@
 }
 
 
-/* (an ability's is a white mark) */
-.case .hf-skills .pic {
-
-    background: var(--ink);
-
-}
-
-
-.case .hf-skills {
-
-    font-size: var(--t-s);
-
-}
-
-
-.case .hf-skills .up {
-
-    color: var(--chalk);
-
-}
-
-
 .plain .case :is(.hf-small, .dim) {
 
     color: var(--ink-2);
@@ -1131,14 +1532,6 @@
 }
 
 
-.case .hf-line line {
-
-    stroke: var(--signal-ink);
-    stroke-dasharray: none;
-
-}
-
-
 .case :is(.hf-pros li, .hf-notes li) {
 
     border: solid var(--rule);
@@ -1170,23 +1563,181 @@
     }
 
 
-    .case.item .case-scale.close {
+    .case:is(.hero, .item) .case-scale.close {
 
         --who: 9.75rem;
 
     }
 
 
-    .case.item .close .row {
+    .case:is(.hero, .item) .close .row {
 
         height: 2.625rem;
 
     }
 
 
-    .case.item .close .who span {
+    .case:is(.hero, .item) .close .who span {
 
         display: block;
+
+    }
+
+
+    .case.hero .case-big {
+
+        font-size: 6.25rem;
+
+    }
+
+
+    .case-foes {
+
+        display: grid;
+
+    }
+
+
+    .case-foes > div {
+
+        display: grid;
+        grid-template-columns: 7rem minmax(0, 1fr);
+        align-items: center;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid var(--rule);
+
+    }
+
+
+    .case-foes ol {
+
+        gap: 0.5rem;
+
+    }
+
+
+    /* no width for a clock: the same items one after the other, four in a row, their kind a stripe under them */
+    .case-clock {
+
+        height: auto;
+        padding: 0;
+
+    }
+
+
+    .case-clock > p {
+
+        position: static;
+        display: inline-block;
+        height: 1.25rem;
+        margin-right: 1rem !important;
+        padding: 0 0 0 0.375rem;
+        line-height: 1.25rem;
+
+    }
+
+
+    .case-clock i {
+
+        display: none;
+
+    }
+
+
+    .case-clock ol {
+
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.75rem 0.25rem;
+        margin-top: 0.75rem;
+
+    }
+
+
+    .case-clock li {
+
+        position: static;
+        width: auto;
+        transform: none;
+
+    }
+
+
+    .case-clock .goods {
+
+        width: 3.5rem;
+        border-bottom: 4px solid var(--kind);
+
+    }
+
+
+    .case-clock span {
+
+        font-size: 0.8125rem;
+
+    }
+
+
+    .case-points li {
+
+        grid-template-columns: 2rem 5rem minmax(0, 1fr);
+        gap: 0.5rem;
+
+    }
+
+
+    .case-points b {
+
+        font-size: var(--t-s);
+        white-space: normal;
+
+    }
+
+
+    .case-points span {
+
+        gap: 0.125rem;
+
+    }
+
+
+    .case-points i {
+
+        font-size: 0.8125rem;
+
+    }
+
+
+    .case-copies .case-fold summary {
+
+        grid-template-columns: 3.25rem minmax(0, 1fr) 0.625rem;
+        gap: 0.25rem;
+        min-height: 4rem;
+        padding-right: 9.25rem;
+
+    }
+
+
+    .case-copies .case-fold small {
+
+        font-size: 0.8125rem;
+        white-space: normal;
+
+    }
+
+
+    .case-copies .by {
+
+        display: none;
+
+    }
+
+
+    .plain .case-copies [data-copy] {
+
+        top: 0.625rem;
+        width: 8.75rem;
+        font-size: var(--t-s);
 
     }
 
@@ -1195,6 +1746,18 @@
 
         grid-template-columns: minmax(0, 1fr);
         gap: 1.5rem;
+
+    }
+
+}
+
+
+/* One page alone (the widths of case.css): under the answer how they are played, and then the rest of the left page */
+@media (max-width: 899px), (aspect-ratio < 1/1) {
+
+    .folder-sheet .case.hero.left.own > .block {
+
+        order: 1;
 
     }
 

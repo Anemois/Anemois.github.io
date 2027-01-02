@@ -3275,7 +3275,7 @@ const parts = {
             const name = size.join("x"), {tab, own, errors} = await visit("#/hero/test-hero-3", {size, more: "&nogl", pictures: true});
             const until2 = (css) => until(tab, (c) => document.body.dataset.file === "ready" && document.querySelector(c), css);
             const files = {
-                hero: {at: "#/hero/test-hero-3", large: ".case-big", low: [".case-lead .track", ".case-build"], art: size[0] < 900 || size[0] < size[1] ? ".case-art" : ".case-cover img", sheets: ["?tab=against", "?tab=time"]},
+                hero: {at: "#/hero/test-hero-3", large: ".case-big", low: [".case-lead p", ".case-figs", ".case-clock li", ...(size[0] >= 1440 ? [".case-clock", ".case-weeks"] : [])], art: ".case-bust", sheets: ["?tab=against", "?tab=time"]},
                 match: {at: "#/match/110000005", large: ".case-head h2", low: [".case-why strong", ".case-swing", ".case-versus", ...(size[0] >= 1440 ? [".case-lanes", ".case-team:last-child li:last-child"] : [])], art: null, sheets: ["decided", "mistakes", "fights", "souls", "time", "deaths"].map((k) => "?tab=" + k)},
                 item: {at: "#/item/test-item-2", large: ".case-big", low: [".case-lead .track", ".case-figs"], art: null, sheets: ["?sort=vs"]},
             };
@@ -3289,12 +3289,12 @@ const parts = {
                     const size = (el) => parseFloat(getComputedStyle(el).fontSize), written = [...document.querySelectorAll(".case *")].filter((el) => el.offsetWidth && [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()));
                     const pictures = art ? [...document.querySelectorAll(art)] : [];
                     await Promise.all(pictures.map((i) => i.decode().catch(() => {})));
-                    return {low: low.map((c) => document.querySelector(c)?.getBoundingClientRect().bottom ?? "missing"), art: pictures.map((i) => [i.naturalWidth, Math.abs(i.offsetWidth / i.offsetHeight - 280 / 380) < 0.03]),
+                    return {low: low.map((c) => document.querySelector(c)?.getBoundingClientRect().bottom ?? "missing"), art: pictures.map((i) => i.naturalWidth),
                         large: size(document.querySelector(large)), others: Math.max(...written.filter((el) => !el.closest(large) && !el.closest("details:not([open]) > :not(summary)")).map(size)), least: Math.min(...written.map(size))};
 
                 }, [large, low, art]);
                 expect(got.low.every((y) => y <= size[1]), `${name}: a ${kind}'s answer isn't on the first screen: ${got.low}`);
-                expect(got.art.every(([w, whole]) => w === 280 && whole) && got.art.length === (art ? 1 : 0), `${name}: a ${kind}'s pictures: ${JSON.stringify(got.art)}`);
+                expect(got.art.every((w) => w === 280) && got.art.length === (art ? 1 : 0), `${name}: a ${kind}'s pictures: ${JSON.stringify(got.art)}`);
                 expect(got.large > got.others && got.least >= 12, `${name}: a ${kind}'s letters go from ${got.least} px, the largest ${got.large} against ${got.others}`);
                 for(const sheet of ["", ...sheets]) {
 

@@ -35,6 +35,10 @@ owner's requests word for word, every past mistake and the older log: `git show 
 
 ## Log (newest first, five entries at most, five lines each)
 
+- **Jan 2, goal 28: look A built.** All heroes on five stone steps; every open file is paper on both pages of the folder: the left one says who and the answer, the right one is the sheet.
+  Packed: the player's script 53 to 27 KB, the hero's 19 to 10, the item's 8 to 4, the start 126 to 118; the page's own file 108 to 99 KB. The room is the same build.
+  Checks: `check`, `smoke`, `data`, `files` pass, and all 224 openings of the old addresses and the pages were walked without a browser (jsdom with a stand-in for the room: tabs, filters, Back, keyboard, 1440 and 390 px) and drawn by WeasyPrint.
+  The tools for that are in `/mnt/project-files/deadlock-auto/tools/`. Not run, as this run had no browser: `godot.mjs` (its `lineup`, `wall` and `desk` were changed), `update.mjs`, `pages.mjs`, `speed.mjs`.
 - **Jan 2, goal 26: the old versions deleted.** The three.js office, the flat site and `history.md` are gone: 3,150 KB and 88 files less in `deadlock/`, `dev/deadlock/` and `lib/`. The page's packed scripts are the same, byte for byte, but for
   the start (1.5 KB less: the switches to the old office) and one word in the match's; its style lost one rule for a class nobody writes. So it looks and measures as before, which was not photographed.
   What the old pages said is in `dev/deadlock/was/` (123 KB): on the fake API at a fixed moment (`data.mjs`, 4 s instead of 40), and the flat site's analysis of 360 real matches as hashes (`analysis.mjs`).

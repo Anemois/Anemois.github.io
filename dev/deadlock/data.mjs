@@ -551,9 +551,12 @@ try {
                     // the same in the new look (hero/case.js): the rate, every build's id and all it holds
                     const fresh = newHero(F, {H: look.hero, I: look.item, live: {builds, orders}}), holds = (builds || []).flatMap((b) => [`Copy id ${b.id}<`, ...b.cats.flatMap((c) => c.items.map((i) => `<span>${esc(look.item(i).name)}</span>`))]);
                     expect((!F.me || fresh.includes(`>${(F.me.win_rate * 100).toFixed(1)}<`)) && holds.every((x) => fresh.includes(x)), `hero file ${from} ${slug} ${rank}: the new file lacks ${holds.find((x) => !fresh.includes(x)) || "the win rate"}`);
-                    // a stage named in another script is numbered on the first screen
-                    const first = part(fresh, `<section class="block best">`, "<details"), foreign = [...first.matchAll(/<h4>([^<]*)/g)].find((h) => /[^\p{Script=Latin}\p{Script=Common}]/u.test(h[1]));
-                    expect(!foreign, `hero file ${from} ${slug} ${rank}: a stage reads ${foreign?.[1]}`);
+                    // the pros' items on the clock: each once, none later than it is bought, and no two of a kind over each other
+                    const clock = [...part(fresh, `<div class="case-clock"`, "</ol>").matchAll(/<li class="(\w+)(?: core)?" style="--x:([\d.]+)%;--row:(\d+)">.*?<b>(\d+):(\d+)<\/b><span>([^<]*)/g)].map(([, kind, x, row, min, sec, name]) => ({kind, x: +x, row, at: +min + sec / 60, name}));
+                    const end = Math.max(25, Math.ceil(Math.max(0, ...clock.map((i) => i.at)) / 5) * 5) + 1, bought = (F.path?.phases || []).flatMap((f) => [...f.items, ...f.mix]), lines = Object.values(Object.groupBy(clock, (i) => i.row));
+                    expect(clock.length === bought.length && bought.every((i) => clock.some((c) => c.name === esc(look.item(i.item_id).name))), `hero file ${from} ${slug} ${rank}: ${clock.length} of ${bought.length} items on the clock`);
+                    expect(lines.every((line) => line.every((i, n) => i.kind === line[0].kind && i.x <= 100 && (!n || i.x > line[n - 1].x + 11.6))), `hero file ${from} ${slug} ${rank}: items lie over each other on the clock`);
+                    expect(lines.every((line) => line.length > 1 && lines.length > 4 || line.every((i) => Math.abs(i.x - i.at / end * 100) < 20)), `hero file ${from} ${slug} ${rank}: an item stands far from its minute`);
                     // the second and third sheets, against the flat site's other cards
                     const A = ha.heroAgainst(snap, look, F), patches = await api.get("/v1/patches").catch(() => []);
                     const changes = ha.heroChanges(patches, [F.hero.name, ...F.abilities.map((a) => a.name)]);

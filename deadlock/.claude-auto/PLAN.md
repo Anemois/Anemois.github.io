@@ -91,7 +91,7 @@ pictures in grey the heads sink into the wall and nobody is known at a glance, i
 - **Type:** `--display` (Barlow Condensed 600) for all that is written in the room and on its controls; figures of one width (`tnum`). Sizes 15, 18,
   24, 32 px, and on things in the room 29, 48 and 104 thousandths of a metre: on a phone never under 12 px. Sentence case. The typewriter face is for paper only.
 - **Greys:** night `13 13 14`, stone 30 to 60, wall 60 to 110, chalk `#f3f0e9` at 100, 74 and 50%. **Accent:** `#e5432f`, for three things only: the 50% line,
-  what is chosen, what is called. Text at least 4.5 to 1 against what is behind it, numbers 7 to 1. All of it is in `next/css/look.css`.
+  what is chosen, what is called. (The shop's three colours, only as the mark of an item's kind.) Text at least 4.5 to 1 against what is behind it, numbers 7 to 1. All of it is in `next/css/look.css`.
 - **Space** in steps of 4 px: 4, 8, 12, 16, 24, 36. Close together what belongs together, a wider gap instead of a line or a box. Things to press are 44 px.
 - **Light** comes from lamps one can see, falls from above and pools where one should look. The page's art throws its shadow on the room.
 - **Motion:** 0.12 to 0.2 s for what fades, 0.6 s to sort, 0.7 to 1.2 s for the camera, easing out. What moves says where it went; text is away while its
@@ -131,8 +131,8 @@ pictures in grey the heads sink into the wall and nobody is known at a glance, i
     Known already: the files' older look no longer reaches a visitor (goal 28 took it out of the scripts), but its source is still there for the checks: most of `papers/file/`, `hero/file.js`, `hero/card.js`, `item.js`, `overview.js`.
     `data.mjs` holds their numbers against the recording, so point those checks at the new sheets first. `css/all.css` still has the styles of the three.js office;
     `unused.mjs` keeps them from visitors. `core.js` may hold functions that only the flat site called.
-28. **Design review.** Judged and drawn Jan 2; the owner picked look A. Building it is **the open goal**, one commit a page: all heroes on five stone steps (done), the
-    open folder with paper on both of its pages (`next/pages.js`) for the player (done), the item (done) and the match (done), then the hero. The drawings and their code are in `/mnt/project-files/deadlock-auto/design/`.
+28. **Design review.** Done Jan 2. The owner picked look A, built one commit a page: all heroes on five stone steps, and the open folder with paper
+    on both of its pages (`next/pages.js`) for the player, the item, the match and the hero. No browser ran: `godot.mjs`, `update.mjs`, `pages.mjs` and `speed.mjs` are still to run on it. The drawings and their code are in `/mnt/project-files/deadlock-auto/design/`.
     Seen and not done: 12 names in the drawer are 39 px high each on a phone; the full lists keep words of the old look
     ("Evidence register"); on the map's own timeline marks touch at its ends on a phone; Turning point's four rows over one clock take a second look.
     Left over: the room's old line-up (`godot/stations/lineup/`, its place in `room.tscn`, `line`, `slide`, `lean` and `dress lineup` in `bridge.gd`, `web/lineup.webp`) is no longer used. It goes with the next `room.py build`.

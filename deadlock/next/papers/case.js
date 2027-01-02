@@ -42,8 +42,9 @@ export const top = (html, art) => `<div class="case-top">${html}${art ? `<img cl
 // `list`: [{k, label, href}], `on`: the open one's k
 export const tabs = (list, on) => `<nav class="index-tabs" aria-label="Sheets in the file">${list.map((t) => `<a href="${t.href}" data-turn="${t.k}"${t.k === on ? ` aria-current="page"` : ""}>${esc(t.label)}</a>`).join("")}</nav>`;
 
-// `list`: [{label (read out only), options: [{href, label, on}]}]
-export const filters = (list) => `<div class="filters">${list.map((f) => `<select data-filter aria-label="${esc(f.label)}">${f.options.map((o) => `<option value="${o.href}"${o.on ? " selected" : ""}>${esc(o.label)}</option>`).join("")}</select>`).join("")}</div>`;
+// one choice: {label (read out only), options: [{href, label, on}]}; and a row of them
+export const choose = (f) => `<select data-filter aria-label="${esc(f.label)}">${f.options.map((o) => `<option value="${o.href}"${o.on ? " selected" : ""}>${esc(o.label)}</option>`).join("")}</select>`;
+export const filters = (list) => `<div class="filters">${list.map(choose).join("")}</div>`;
 
 // The answer to a question: the number, a word for it, and what it is held against. `art`: the hero's picture, where the window has no space
 // for the left page; `rate`: a win rate, drawn under them with even marked

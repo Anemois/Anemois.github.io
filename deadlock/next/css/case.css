@@ -237,6 +237,14 @@
 }
 
 
+/* (a choice in the line: as high as a finger, without moving the line) */
+.plain .case .case-head select {
+
+    margin: -0.6rem 0;
+
+}
+
+
 .case-head b {
 
     color: var(--ink);
@@ -283,7 +291,7 @@ body:not([data-file="loading"]) .case-badge[style] {
 }
 
 
-.plain .case .filters select {
+.plain .case :is(.filters, .case-head) select {
 
     height: 2.75rem;
     max-width: 9rem;
@@ -300,7 +308,7 @@ body:not([data-file="loading"]) .case-badge[style] {
 }
 
 
-.plain .case .filters select:hover {
+.plain .case :is(.filters, .case-head) select:hover {
 
     color: var(--ink);
 
