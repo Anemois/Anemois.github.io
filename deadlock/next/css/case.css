@@ -355,6 +355,8 @@ body:not([data-file="loading"]) .case-badge[style] {
 .case-lead > p {
 
     display: grid;
+    flex: 1;
+    min-width: 0;
     gap: 0.25rem;
     margin-bottom: -0.2rem !important;
 
@@ -1230,13 +1232,6 @@ body:not([data-file="loading"]) .case-badge[style] {
     .case-big {
 
         font-size: 5rem;
-
-    }
-
-
-    .case-lead > p {
-
-        flex: 1;
 
     }
 
