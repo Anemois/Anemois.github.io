@@ -20,6 +20,7 @@ export const METRICS = [
 
 // the percentiles the API gives of each metric
 export const LEVELS = [1, 5, 10, 25, 50, 75, 90, 95, 99];
+const NAMES = LEVELS.map((l) => "percentile" + l);
 
 
 // Where a value sits among single games of typical players (0 to 100), read off the nine
@@ -28,9 +29,15 @@ export function percentile(v, dist) {
 
     if(v == null || !isFinite(v) || !dist)
         return null;
-    const qs = LEVELS.map((l) => dist["percentile" + l]);
-    if(qs.some((q) => q == null || !isFinite(q)))
-        return null;
+    const qs = [];
+    for(const name of NAMES) {
+
+        const q = dist[name];
+        if(q == null || !isFinite(q))
+            return null;
+        qs.push(q);
+
+    }
     if(v <= qs[0])
         return Math.max(0, LEVELS[0] * (qs[0] ? v / qs[0] : 1));
     for(let i = 1; i < qs.length; i++)

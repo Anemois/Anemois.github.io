@@ -7,12 +7,14 @@ import { verdict, avg } from "../../data/scores.js";
 
 export { esc };
 export const pct = (x, d = 1) => (x == null || !isFinite(x) ? "–" : (x * 100).toFixed(d) + "%");
-export const num = (x, d = 0) => (x == null || !isFinite(x) ? "–" : Number(x).toLocaleString("en-US", {maximumFractionDigits: d, minimumFractionDigits: d}));
+// (toLocaleString and toLocaleDateString look their language up anew each time: a third of the work of typing a file)
+const figures = {}, days = new Intl.DateTimeFormat("en-US", {month: "short", day: "numeric"});
+export const num = (x, d = 0) => (x == null || !isFinite(x) ? "–" : (figures[d] ||= new Intl.NumberFormat("en-US", {maximumFractionDigits: d, minimumFractionDigits: d})).format(x));
 export const r0 = (x) => (x == null || !isFinite(x) ? "–" : String(Math.round(x)));
 export const dec = (x, d = 1) => (x == null || !isFinite(x) ? "–" : x.toFixed(d));
 export const sgnNum = (x, d = 1) => (x == null || !isFinite(x) ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d));
 export const kda = (k, d, a) => ((k + a) / Math.max(1, d)).toFixed(2);
-export const day = (t) => new Date(t * 1000).toLocaleDateString("en-US", {month: "short", day: "numeric"});
+export const day = (t) => (isFinite(t) ? days.format(t * 1000) : "–");
 export const mmss = (s) => {
 
     if(s == null || !isFinite(s))
