@@ -3,7 +3,6 @@
 
 @media (pointer: coarse) {
 
-    .back,
     button,
     select,
     input:not([type="checkbox"], [type="radio"], [type="range"]) {
@@ -39,15 +38,6 @@
     table a {
 
         min-height: 46px !important;
-
-    }
-
-
-    /* a lead's label keeps its second line under its name, and lies flat on the board, so 40 px is 40 px */
-    .board-leads .lead-label {
-
-        flex-direction: column;
-        min-height: 40px !important;
 
     }
 

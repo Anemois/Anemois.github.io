@@ -1,4 +1,4 @@
-// A match's file in the new look, for index.html: matchdesk.js written with papers/match/case.js. Its sheets behind the first one, and their
+// A match's file, for index.html: matchdesk.js written with papers/match/case.js. Its sheets behind the first one, and their
 // style, come once one is wanted or the first one is whole
 
 import { matchDesk } from "./matchdesk.js";

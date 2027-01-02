@@ -1,4 +1,4 @@
-// The real builds that win on a hero, in the new look: the best one in the shop's pictures with its id to copy, the others folded.
+// The real builds that win on a hero: the best one in the shop's pictures with its id to copy, the others folded.
 // For the hero's file (hero/case.js) and the player's Builds sheet (sheets/builds.js). Data in, HTML out.
 
 import { esc, pct, num, itemLink, catName, block } from "./file/parts.js";

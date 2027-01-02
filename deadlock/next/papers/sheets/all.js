@@ -1,4 +1,4 @@
-// A player's six sheets behind the first one, in the new look: each answers one question at its top, largest first,
+// A player's six sheets behind the first one: each answers one question at its top, largest first,
 // and folds away what only some read. They come as a script of their own (playerdesk.js), once a tab is wanted or the first sheet
 // is in.
 

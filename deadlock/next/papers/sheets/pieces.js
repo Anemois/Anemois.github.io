@@ -1,4 +1,4 @@
-// Pieces of the new look that only the player's other sheets are written with (the rest: papers/case.js). Data in, HTML out.
+// Pieces that only the player's other sheets are written with (the rest: papers/case.js). Data in, HTML out.
 
 import { esc } from "../folders.js";
 import { over, share } from "../case.js";

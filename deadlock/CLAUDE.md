@@ -21,9 +21,9 @@ Two older versions are gone: a flat stats site and a three.js office (both are w
 | `next/data/cases.js` | The files a visitor opened lately, under the board (`dl-recent-cases` in localStorage, the flat site's own list). |
 | `next/cabinet.js`, `next/desk.js`, `next/pages.js`, `next/lay.js` | The Godot room's filing cabinet (the player search) and its desk (every open file), a file's two pages and its tabs, and how paper is laid on the room. |
 | `next/papers/case.js`, `next/css/case.css`, `next/css/casefiles.css` | An open file: what every file is written with, and its style. The four kinds: `next/papers/file/case.js` (player), `hero/case.js`, `match/case.js`, `itemcase.js`; `buildcase.js`: builds that win, for the hero's (`copies`) and the player's (`builds`). |
-| `next/papers/sheets/`, `next/css/casesheets.css` | The player's six other sheets in the new look, a script of their own (`all.js`, "sheets" in `pack/`). |
+| `next/papers/sheets/`, `next/css/casesheets.css` | The player's six other sheets, a script of their own (`all.js`, "sheets" in `pack/`). |
 | `next/matchcase.js`, `next/matchdesk.js` | A match's file: `matchcase.js` gives `matchdesk.js` its paper. |
-| `next/papers/match/sheets/`, `next/css/matchsheets.css` | A match's six other sheets in the new look: script ("matchsheets" in `pack/`) and style (`matchStyle`) of their own, brought once one is opened or the first sheet is whole. `next/papers/match/words.js`: what both looks say alike. |
+| `next/papers/match/sheets/`, `next/css/matchsheets.css` | A match's six other sheets: script ("matchsheets" in `pack/`) and style (`matchStyle`) of their own, brought once one is opened or the first sheet is whole. `next/papers/match/words.js`: what several sheets say alike. |
 | `next/clues.js` | The leads on the Godot room's board: what is true this hour, and where the board is on a walk. |
 | `next/lineup.js`, `next/papers/heroes/line.js`, `next/css/lineup.css` | The line-up of `index.html` (the heroes), a script of its own ("lineup" in `pack/`). |
 | `next/reels.js`, `next/papers/matches/film.js`, `next/css/reels.css` | The match projector of `index.html`, a script of its own ("reels" in `pack/`). |
@@ -38,7 +38,7 @@ Two older versions are gone: a flat stats site and a three.js office (both are w
 | `next/match/` | The match analysis, split by question; `analyse.js` joins it. No DOM. |
 | `next/papers/` | Data in, HTML out. No 3D. |
 | `next/air.js`, `next/sounds.js` | Dust, a passing car and the sounds' switch at the board of `index.html`, and the sounds: two scripts that come last ("air", "sound" in `pack/`). |
-| `next/css/papers.css`, `next/css/touch.css` | What no object of the room shows, in the new look (the way back, the search without its cabinet, the full lists), and what a finger needs. Both in `index.html` itself (`godot.css`). |
+| `next/css/papers.css`, `next/css/touch.css` | What no object of the room shows (the way back, the search without its cabinet, the full lists), and what a finger needs. Both in `index.html` itself (`godot.css`). |
 | `next/css/` | One file per part; `phone.css` and `plain.css` last. `stations.css`: what several objects of the Godot room share, in the page's own style. Each object's own style travels in its script (`with` in `pack.mjs`), its small pictures in the style; `room.css` is all of them together, for `?src`. `godot.css`: the board and the desk. |
 | `godot/`, `web/`, `engine/` | The Godot project, what is exported from it, and our own small engine: see "The Godot room". |
 | `core.js`, `compile.mjs`, `store.js`, `samples.js`, `files.js`, `answers.js`, `hourly.mjs` | The hourly data job. `core.js` is also what the office shares with it. |
@@ -142,8 +142,7 @@ opens the sources unpacked.
 - **An open file is two pages with its tabs on top** (`next/pages.js`). A kind types one text: `whole(kind, left, right, own)` in `papers/case.js`. The left page (`.case.left`) says who the file is about and the answer, and stays there while the
   tabs turn the right one; `pages.js` moves it to the inside of the cover and the tabs over the right page's edge. Where the window has space for one page alone (`ALONE` there, the same widths in `css/desk.css`, `plain.css` and `case.css`) it stays on
   the sheet: its head (`top`), the filters, then the rest, and on a sheet that isn't its own (`own`) the head alone. So never ask `.folder-sheet` for the heading or the large number: ask `.pl-file`. What a sheet says that the left page has already is in `.alone`.
-  The other pieces every kind uses: `head`, `tabs`, `filters`, `lead`, `scale`, `figures`, `ups`, `bars`, `columns`, `more`. In here red is only the typical player and what is chosen; below typical or lost is the weaker ink. The older look
-  (`papers/file/file.js` and the sheets it names, `hero/file.js`, `hero/card.js`, `item.js`, `overview.js`) is read by the checks alone, which hold its numbers against the recording.
+  The other pieces every kind uses: `head`, `tabs`, `filters`, `lead`, `scale`, `figures`, `ups`, `bars`, `columns`, `more`. In here red is only the typical player and what is chosen; below typical or lost is the weaker ink.
   The first screen of a player is in the player's script; the other sheets come once it is whole, or at once where the address names a tab (`bring` in `playerdesk.js`). A match does the same (`bring` in `matchdesk.js`).
 - **The Builds sheet** needs nothing but the games: opened directly it has a question of its own beside the first ones (`bought`: the newest 50 games with their buys, 100 where the filters look further back, `readsAll`), and `buysToCome` (`playerfile.js`) says when it may show. Others'
   times for the same build are a dozen slow lookups a hero, so only a press asks for them (`timing=<hero>` in the address, `sameBuild` in `playerextra.js`); they stay with the player for the day. Never let a first answer wait for `item-stats`. A sheet whose newer game is still on its way stays as it is (`state.sheet` in `playerdesk.js`).

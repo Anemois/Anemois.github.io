@@ -1,4 +1,4 @@
-// What every open file of the Godot room is written with, in the new look (PLAN.md, "Look"; css/case.css): its head, tabs and
+// What every open file of the Godot room is written with (PLAN.md, "Look"; css/case.css): its head, tabs and
 // filters, the one large number, things compared on one scale, figures, and games in a row. Data in, HTML out.
 
 import { esc } from "./folders.js";

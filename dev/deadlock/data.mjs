@@ -823,7 +823,7 @@ try {
                 compared += marked;
 
             };
-            // the same file in the new look (papers/file/case.js, papers/sheets/): a number may have moved to another of its sheets
+            // the same file (papers/file/case.js, papers/sheets/): a number may have moved to another of its sheets
             const {playerPaper} = await load("deadlock/next/papers/file/case.js"), {sheets} = await load("deadlock/next/papers/sheets/all.js");
             const plain = (t) => t.replace(/^[−+-]|%|[.,]$/g, ""), told = cases.map(() => new Set()), old7 = cases.map(() => []);
             for(const tab of pf.TYPED) {
