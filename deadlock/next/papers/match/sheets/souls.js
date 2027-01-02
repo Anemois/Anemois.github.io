@@ -12,7 +12,7 @@ import { TEAMS, beside, inks, median, minutes, people } from "./pieces.js";
 const place = (n) => n + (["st", "nd", "rd"][n - 1] || "th");
 const apart = (s) => `${s < 0 ? "−" : "+"}${mmss(Math.abs(s))}`;
 
-export const richest = (E) => E.players.reduce((a, P) => ((P.whole ?? -1) > (a?.whole ?? -1) ? P : a), null);
+const richest = (E) => E.players.reduce((a, P) => ((P.whole ?? -1) > (a?.whole ?? -1) ? P : a), null);
 
 
 // a value on a [time, value] line, straight between its points

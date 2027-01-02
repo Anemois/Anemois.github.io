@@ -14,7 +14,7 @@ const PHASES = [{ k: "all", label: "All", from: 0, to: Infinity }, { k: "lane", 
 const secs = (x) => `${Math.round(x)} s`;
 const died = (n) => `${n} death${n === 1 ? "" : "s"}`;
 
-export const unluckiest = (A) => A.players.reduce((a, P) => (P.deaths > (a?.deaths || 0) ? P : a), null);
+const unluckiest = (A) => A.players.reduce((a, P) => (P.deaths > (a?.deaths || 0) ? P : a), null);
 
 
 // The map with everyone who died in the stretch chosen: light the Hidden King, dark the Archmother, as on the map table; hollow who died alone;

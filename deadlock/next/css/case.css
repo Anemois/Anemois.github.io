@@ -89,6 +89,14 @@
 }
 
 
+/* (a match has eight) */
+.plain .folder-tabs .index-tabs:has(:nth-child(8)) a {
+
+    padding: 0 clamp(0.5rem, (100vw - 60rem) * 0.03, 1.25rem);
+
+}
+
+
 .plain .folder-tabs .index-tabs a:hover {
 
     background: #a8a398;
@@ -412,7 +420,7 @@ body:not([data-file="loading"]) .case-badge[style] {
 
 
 /* what the numbers at the end of the rows are */
-.case .case-mark :is(b, em) {
+.case .case-mark .col {
 
     position: absolute;
     top: 0;
@@ -426,7 +434,7 @@ body:not([data-file="loading"]) .case-badge[style] {
 }
 
 
-.case .case-mark em {
+.case .case-mark .col + .col {
 
     left: calc(100% + var(--number));
     width: var(--usual);
@@ -1360,7 +1368,7 @@ body:not([data-file="loading"]) .case-badge[style] {
     }
 
 
-    .plain .folder-tabs .index-tabs a {
+    .plain .folder-tabs .index-tabs.index-tabs a {
 
         padding: 0 0.875rem;
 

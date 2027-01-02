@@ -3276,7 +3276,7 @@ const parts = {
             const until2 = (css) => until(tab, (c) => document.body.dataset.file === "ready" && document.querySelector(c), css);
             const files = {
                 hero: {at: "#/hero/test-hero-3", large: ".case-big", low: [".case-lead .track", ".case-build"], art: size[0] < 900 || size[0] < size[1] ? ".case-art" : ".case-cover img", sheets: ["?tab=against", "?tab=time"]},
-                match: {at: "#/match/110000005", large: ".case-head h2", low: [".case-six", ".case-why strong", ".case-swing", ".case-versus"], art: ".case-six img", sheets: ["decided", "mistakes", "fights", "souls", "time", "deaths"].map((k) => "?tab=" + k)},
+                match: {at: "#/match/110000005", large: ".case-head h2", low: [".case-why strong", ".case-swing", ".case-versus", ...(size[0] >= 1440 ? [".case-lanes", ".case-team:last-child li:last-child"] : [])], art: null, sheets: ["decided", "mistakes", "fights", "souls", "time", "deaths"].map((k) => "?tab=" + k)},
                 item: {at: "#/item/test-item-2", large: ".case-big", low: [".case-lead .track", ".case-figs"], art: null, sheets: ["?sort=vs"]},
             };
             for(const [kind, {at: address, large, low, art, sheets}] of Object.entries(files)) {
@@ -3294,7 +3294,7 @@ const parts = {
 
                 }, [large, low, art]);
                 expect(got.low.every((y) => y <= size[1]), `${name}: a ${kind}'s answer isn't on the first screen: ${got.low}`);
-                expect(got.art.every(([w, whole]) => w === 280 && whole) && got.art.length === (kind === "match" ? 6 : art ? 1 : 0), `${name}: a ${kind}'s pictures: ${JSON.stringify(got.art)}`);
+                expect(got.art.every(([w, whole]) => w === 280 && whole) && got.art.length === (art ? 1 : 0), `${name}: a ${kind}'s pictures: ${JSON.stringify(got.art)}`);
                 expect(got.large > got.others && got.least >= 12, `${name}: a ${kind}'s letters go from ${got.least} px, the largest ${got.large} against ${got.others}`);
                 for(const sheet of ["", ...sheets]) {
 

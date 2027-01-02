@@ -963,6 +963,9 @@ try {
 
             }
             expect(!fight || F.A.turn.objectives.some((o) => o.by === F.won && o.t >= Number(fight[1]) * 60 + Number(fight[2])), `match ${m.id}: "then took" names what fell before the fight`);
+            // the left page: every thing that fell over the match's clock, and each lane's lead on the side of who had it (the winner's is the left one)
+            const marks = [...fresh.matchAll(/<div class="fell">(.*?)<\/div>/g)].flatMap((x) => [...x[1].matchAll(/<i /g)]).length, lanes = [...fresh.matchAll(/<\/span><b>([^<]*)<\/b><b>([^<]*)<\/b><span class="two/g)].map((x) => [x[1], x[2]]);
+            expect(marks === (F.graph?.ticks.length || 0) && lanes.length === F.lanes.length && F.lanes.every((x, i) => lanes[i][(x.lead > 0 ? 0 : 1) === F.won ? 0 : 1].startsWith("+") && !lanes[i][(x.lead > 0 ? 0 : 1) === F.won ? 1 : 0]), `match ${m.id}: its left page has ${marks} marks and the lanes ${JSON.stringify(lanes)}`);
             files++;
 
         }

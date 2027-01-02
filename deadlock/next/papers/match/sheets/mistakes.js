@@ -15,7 +15,7 @@ const share = (P) => (P.total && P.total < P.net_worth + P.dropped ? `about ${pc
 // (a title speaks to whoever made it)
 const told = (title) => title.replace("your team", "their team");
 
-export const costliest = (A) => A.players.reduce((a, P) => ((P.total || 0) > (a?.total || 0) ? P : a), null);
+const costliest = (A) => A.players.reduce((a, P) => ((P.total || 0) > (a?.total || 0) ? P : a), null);
 
 
 const story = (P, I, at) => P.mistakes.map((m) => `<section class="ms-mistake"><h4>${esc(told(m.title))} <small>${[m.cost != null && `about ${about(m.cost)} souls`, SURE[m.sure].toLowerCase()].filter(Boolean).join(", ")}</small></h4>` +

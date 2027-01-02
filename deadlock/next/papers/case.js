@@ -26,7 +26,7 @@ export const track = (v, even = false, pale = false) => {
 
 };
 // what the middle of a scale is, in red over it, and where its ends are; `heads`: what the numbers beside it are
-export const over = (mark, ends = null, heads = []) => (mark ? `<p class="case-mark">${ends ? `<small>${esc(ends[0])}</small>` : ""}<span>${esc(mark)}</span>${ends ? `<small>${esc(ends[1])}</small>` : ""}${heads.map((h, i) => (i ? `<em>${esc(h)}</em>` : `<b>${esc(h)}</b>`)).join("")}</p>` : "");
+export const over = (mark, ends = null, heads = []) => (mark ? `<p class="case-mark">${ends ? `<small>${esc(ends[0])}</small>` : ""}<span>${esc(mark)}</span>${ends ? `<small>${esc(ends[1])}</small>` : ""}${heads.map((h) => `<b class="col">${esc(h)}</b>`).join("")}</p>` : "");
 
 // Both pages of a file (pages.js lays them out). `kind`: whose it is, for its own styles; `left`: who it is about and the answer, `right`: the
 // sheet that is open; `own`: the left page is this sheet's. Of another's, one page alone keeps only the head

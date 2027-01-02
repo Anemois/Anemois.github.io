@@ -3,13 +3,10 @@
 // sheet is whole. The Board is no sheet: it is the match on the map table (matchplay.js).
 
 import { decided } from "./decided.js";
-import { mistakes, costliest } from "./mistakes.js";
+import { mistakes } from "./mistakes.js";
 import { fights } from "./fights.js";
-import { souls, richest } from "./souls.js";
-import { time, farmer } from "./time.js";
-import { deaths, unluckiest } from "./deaths.js";
+import { souls } from "./souls.js";
+import { time } from "./time.js";
+import { deaths } from "./deaths.js";
 
-// whom a sheet speaks of at its top, for the cover beside it: a slot, or null for the match's best
-const ABOUT = { mistakes: (F) => !F.waits && costliest(F.A), souls: (F) => richest(F.E), time: (F, tu) => farmer(F.A, tu), deaths: (F) => unluckiest(F.A) };
-
-export const sheets = { decided, mistakes, fights, souls, time, deaths, about: (F, tab, tu) => ABOUT[tab]?.(F, tu)?.slot ?? null };
+export const sheets = { decided, mistakes, fights, souls, time, deaths };

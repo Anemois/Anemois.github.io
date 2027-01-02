@@ -9,7 +9,7 @@ import { beside, inks, median, people, stretches } from "./pieces.js";
 const readOf = (A, late) => (P) => (late ? P.time?.late : P.time) || null;
 const isLate = (A, tu) => tu === "late" && A.players.some((P) => P.time?.late);
 
-export const farmer = (A, tu) => A.players.reduce((a, P) => ((readOf(A, isLate(A, tu))(P)?.farm ?? -1) > (a ? readOf(A, isLate(A, tu))(a).farm : -1) ? P : a), null);
+const farmer = (A, tu) => A.players.reduce((a, P) => ((readOf(A, isLate(A, tu))(P)?.farm ?? -1) > (a ? readOf(A, isLate(A, tu))(a).farm : -1) ? P : a), null);
 
 
 export function time(F, { H, pick, tu, to }) {
